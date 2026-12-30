@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0e14" />
+    <link rel="icon" href="data:," />
+    <title>APEX DRIVE · Kathmandu Ring Road (Chakrapath)</title>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="game-canvas" aria-label="APEX DRIVE Kathmandu Ring Road 3D Car Game"></canvas>
+
+      <!-- Top Left Motorsport Telemetry + Real Kathmandu Chowk Location -->
+      <header id="hud-top-left">
+        <div class="race-cluster">
+          <div class="race-badge" id="hud-lap">LAP 1</div>
+          <div class="race-times">
+            <div class="time-row">
+              <span>CURRENT</span>
+              <strong id="hud-lap-time">00:00.00</strong>
+            </div>
+            <div class="time-row muted">
+              <span>BEST</span>
+              <strong id="hud-best-lap">--:--.--</strong>
+            </div>
+          </div>
+          <div class="race-divider"></div>
+          <div class="race-drift-total">
+            <span>DRIFT PTS</span>
+            <strong id="hud-drift-score">0</strong>
+          </div>
+        </div>
+
+        <div class="ktm-location-card">
+          <div class="ktm-loc-row">
+            <span class="loc-dot"></span>
+            <strong id="hud-chowk-name">KALANKI CHOWK</strong>
+          </div>
+          <div id="hud-chowk-landmark" class="ktm-landmark-sub">KALANKI UNDERPASS &amp; TRADE CENTER</div>
+          <div id="hud-chowk-next" class="ktm-next-sub">NEXT ▸ Sitapaila Chowk</div>
+        </div>
+
+        <div class="telemetry-tags">
+          <span class="surface-pill" id="hud-surface" data-surface="asphalt">CHAKRAPATH NH39</span>
+          <span class="fps-pill" id="hud-fps">60 FPS</span>
+        </div>
+      </header>
+
+      <!-- Top Right Live World / Physics / Paint / Map / 10-Pillar Controls -->
+      <section id="hud-top-right" aria-label="Environment, handling, route, and graphics controls">
+        <div class="control-group">
+          <span class="group-label">SKY</span>
+          <div id="biome-pills" class="pill-row"></div>
+        </div>
+        <div class="control-group">
+          <span class="group-label">FEEL</span>
+          <div id="handling-pills" class="pill-row"></div>
+        </div>
+        <div class="control-group">
+          <span class="group-label">PAINT</span>
+          <div id="paint-swatches" class="swatch-row"></div>
+        </div>
+        <div class="action-row">
+          <button id="btn-map" class="action-btn map-btn" type="button" title="Kathmandu Ring Road Map & Fast Travel (M)">
+            KTM Map (M)
+          </button>
+          <button id="btn-camera" class="action-btn" type="button" title="Cycle Camera (C)">Cam: Chase</button>
+          <button id="btn-lights" class="action-btn active" type="button" title="Headlights (L)">Lights ON</button>
+          <button id="btn-mute" class="action-btn" type="button">Audio ON</button>
+          <button id="btn-reset" class="action-btn" type="button" title="Reset to Kalanki (R)">Reset</button>
+          <button id="btn-lab" class="action-btn accent" type="button" title="Open 10-Pillar Graphics Lab (G)">
+            10-Pillar Lab (G)
+          </button>
+        </div>
+      </section>
+
+      <!-- Center Drift Combo & Wrong-Way Callouts -->
+      <div id="drift-banner" aria-live="polite">
+        <span id="drift-angle">18° DRIFT</span>
+        <div class="drift-nums">
+          <strong id="drift-points">+420</strong>
+          <em id="drift-mult">2x</em>
+        </div>
+      </div>
+
+      <div id="wrong-way-alert" role="alert">WRONG WAY — TURN AROUND</div>
+      <div id="hud-toast" aria-live="polite"></div>
+
+      <!-- Bottom Left Live North-Up Kathmandu Ring Road GPS Minimap + Clean Keyboard Hints -->
+      <section id="hud-bottom-left" aria-label="Kathmandu Ring Road GPS Minimap and keyboard controls">
+        <div id="minimap-wrap" title="Click or press M to open full Kathmandu Ring Road map">
+          <div class="minimap-header">
+            <span>KATHMANDU RING RD</span>
+            <em>M · MAP</em>
+          </div>
+          <canvas id="ktm-minimap" width="184" height="164"></canvas>
+        </div>
+        <div id="key-hints">
+          <span><kbd>W A S D</kbd> Drive</span>
+          <span id="kbd-space-drift" class="key-badge"><kbd>SPACE</kbd> Drift</span>
+          <span id="kbd-shift-nitro" class="key-badge"><kbd>SHIFT</kbd> Nitro</span>
+          <span><kbd>C</kbd> Cam</span>
+          <span><kbd>M</kbd> KTM Map</span>
+          <span><kbd>G</kbd> 10-Pillars</span>
+        </div>
+      </section>
+
+      <!-- Bottom Right Authored Tachometer & Nitro Cluster -->
+      <section id="tachometer-cluster" aria-label="Speedometer and RPM gauge">
+        <svg class="tacho-svg" viewBox="0 0 180 180" aria-hidden="true">
+          <path
+            class="tacho-track"
+            d="M 32 142 A 74 74 0 1 1 148 142"
+            fill="none"
+            stroke-width="10"
+            stroke-linecap="round"
+          />
+          <path
+            id="hud-rpm-arc"
+            class="tacho-arc"
+            d="M 32 142 A 74 74 0 1 1 148 142"
+            fill="none"
+            stroke-width="10"
+            stroke-linecap="round"
+            stroke-dasharray="248"
+            stroke-dashoffset="248"
+          />
+        </svg>
+        <div class="tacho-readout">
+          <div class="gear-chip" id="hud-gear">1</div>
+          <div class="speed-num" id="hud-speed">0</div>
+          <div class="speed-unit">KM/H</div>
+        </div>
+        <div class="nitro-bar-wrap">
+          <span>NOS</span>
+          <div class="nitro-track">
+            <div id="hud-nitro-fill" class="nitro-fill" style="width: 72%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Full Interactive Kathmandu Ring Road 18-Chowk Route Drawer (M) -->
+      <aside id="route-drawer" aria-label="Kathmandu Ring Road All 18 Chowks and Landmarks">
+        <div class="lab-header">
+          <div>
+            <h2>KATHMANDU RING ROAD (NH39)</h2>
+            <p>All 18 real chowks &amp; named landmarks — click any to drive there</p>
+          </div>
+          <button id="btn-route-close" type="button" aria-label="Close Route Map">✕</button>
+        </div>
+        <div id="route-chowk-list" class="lab-body"></div>
+      </aside>
+
+      <!-- Live 10-Pillar Graphics Showcase Drawer (G) -->
+      <aside id="graphics-lab" aria-label="10-Pillar Graphics Showcase Lab">
+        <div class="lab-header">
+          <div>
+            <h2>10-PILLAR GRAPHICS LAB</h2>
+            <p>Toggle &amp; tune every rendering system live</p>
+          </div>
+          <button id="btn-lab-close" type="button" aria-label="Close Graphics Lab">✕</button>
+        </div>
+        <div id="graphics-lab-body" class="lab-body"></div>
+      </aside>
+
+      <!-- Cinematic Title / Start Overlay -->
+      <section id="start-overlay" aria-label="Welcome to APEX DRIVE Kathmandu Ring Road">
+        <div class="start-card">
+          <div class="eyebrow">EXACT GPS ROUTE · KATHMANDU CHAKRAPATH (NH39) · 10 GRAPHICS PILLARS</div>
+          <h1>APEX DRIVE KTM</h1>
+          <p class="subtitle">
+            Drive the entire real Kathmandu Ring Road from Kalanki Underpass past Swayambhu, BG Mall Gongabu,
+            Maharajgunj Bhat-Bhateni, KL Tower Chabahil, Pashupatinath, TIA Airport, Koteshwor, Gwarko Overpass,
+            Satdobato &amp; TU Gate. Hold <strong>SPACE</strong> to Drift · <strong>SHIFT</strong> for Nitro · <strong>M</strong> for Full Map.
+          </p>
+          <div class="pillar-chips">
+            <span>01 Displacement</span>
+            <span>02 Clear Coat</span>
+            <span>03 Ambient Occlusion</span>
+            <span>04 HDRI Sky</span>
+            <span>05 Roughness Map</span>
+            <span>06 Planar Reflection</span>
+            <span>07 Particle System</span>
+            <span>08 Volumetric Fog</span>
+            <span>09 Depth of Field</span>
+            <span>10 Color Grading</span>
+          </div>
+          <button id="btn-start-drive" class="primary-cta" type="button">START AT KALANKI CHOWK</button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pause-overlay" class="hidden" aria-label="Game Paused">
+        <div class="pause-card">
+          <h2>PAUSED</h2>
+          <p>Press <strong>M</strong> to jump to any Kathmandu Ring Road Chowk or <strong>G</strong> for the 10-Pillar Graphics Lab.</p>
+          <div class="pause-actions">
+            <button id="btn-resume" class="primary-cta" type="button">RESUME</button>
+            <button id="btn-pause-reset" class="secondary-cta" type="button">RESET KALANKI</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mobile-ONLY Touch Controls (hidden on all desktop/laptop browsers!) -->
+      <div id="touch-controls" aria-hidden="true">
+        <div class="touch-left-pad">
+          <button id="touch-left" class="touch-btn" type="button">◀</button>
+          <button id="touch-right" class="touch-btn" type="button">▶</button>
+        </div>
+        <div class="touch-right-pad">
+          <button id="touch-drift" class="touch-btn accent" type="button">DRIFT</button>
+          <button id="touch-nitro" class="touch-btn cyan" type="button">NOS</button>
+          <button id="touch-brake" class="touch-btn red" type="button">BRK</button>
+          <button id="touch-gas" class="touch-btn green" type="button">GAS</button>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
