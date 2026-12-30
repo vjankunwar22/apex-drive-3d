@@ -131,8 +131,12 @@ export class HdriSkySystem {
         this.fallbackColor.set('#282436');
       }
 
-      if (this.envRT) this.envRT.dispose();
-      this.envRT = this.pmremGenerator.fromScene(this.bakeScene, 0.025);
+      try {
+        if (this.envRT) this.envRT.dispose();
+        this.envRT = this.pmremGenerator.fromScene(this.bakeScene, 0.025);
+      } catch {
+        this.envRT = null;
+      }
       this.lastBiomeId = biome.id;
       this.lastSunElevation = settings.sunElevation;
     }

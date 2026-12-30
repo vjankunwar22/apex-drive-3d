@@ -37,14 +37,20 @@ export class PlanarReflectionRoad {
   private enabled = true;
 
   constructor(
+    renderer: THREE.WebGLRenderer,
     asphaltMap: THREE.CanvasTexture,
     asphaltNormalMap: THREE.CanvasTexture,
     asphaltRoughnessMap: THREE.CanvasTexture,
     asphaltAoMap: THREE.CanvasTexture,
     asphaltDisplacementMap: THREE.CanvasTexture,
   ) {
+    const supportsHalfFloat =
+      renderer.capabilities.isWebGL2 &&
+      (renderer.extensions.has('EXT_color_buffer_half_float') ||
+        renderer.extensions.has('EXT_color_buffer_float'));
+
     this.renderTarget = new THREE.WebGLRenderTarget(384, 384, {
-      type: THREE.HalfFloatType,
+      type: supportsHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
@@ -217,21 +223,26 @@ export class PlanarReflectionRoad {
     const prevShadows = renderer.shadowMap.autoUpdate;
     const prevClip = renderer.clippingPlanes;
 
-    renderer.xr.enabled = false;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.clippingPlanes = [this.clipPlane];
-    renderer.setRenderTarget(this.renderTarget);
-    renderer.clear();
-    renderer.render(scene, this.reflectionCamera);
-
-    // Restore state
-    renderer.setRenderTarget(prevTarget);
-    renderer.clippingPlanes = prevClip;
-    renderer.shadowMap.autoUpdate = prevShadows;
-    renderer.xr.enabled = prevXr;
-    this.roadMesh.visible = prevRoadVisible;
-    for (let i = 0; i < hiddenObjects.length; i++) {
-      hiddenObjects[i].visible = prevHidden[i];
+    try {
+      renderer.xr.enabled = false;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.clippingPlanes = [this.clipPlane];
+      renderer.setRenderTarget(this.renderTarget);
+      renderer.clear();
+      renderer.render(scene, this.reflectionCamera);
+    } catch {
+      this.enabled = false;
+      this.uniforms.uPlanarStrength.value = 0;
+    } finally {
+      // Always restore state cleanly even on restricted WebGL drivers (e.g., Brave strict mode)
+      renderer.setRenderTarget(prevTarget);
+      renderer.clippingPlanes = prevClip;
+      renderer.shadowMap.autoUpdate = prevShadows;
+      renderer.xr.enabled = prevXr;
+      this.roadMesh.visible = prevRoadVisible;
+      for (let i = 0; i < hiddenObjects.length; i++) {
+        hiddenObjects[i].visible = prevHidden[i];
+      }
     }
   }
 

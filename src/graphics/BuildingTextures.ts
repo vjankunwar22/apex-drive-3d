@@ -342,11 +342,16 @@ export function createKathmanduArchitectureLibrary(): KathmanduArchitectureLibra
     ao.fillStyle = baseAoGrad;
     ao.fillRect(0, h * 0.84, w, h * 0.16);
 
-    // Build crisp tangent-space Normal Map directly from the Displacement height canvas!
-    const dispPixels = disp.getImageData(0, 0, w, h).data;
+    // Build crisp tangent-space Normal Map directly from the Displacement height canvas
+    // (wrapped in try/catch for Brave Shields strict canvas fingerprinting protection)
     const heightField = new Float32Array(w * h);
-    for (let i = 0; i < w * h; i++) {
-      heightField[i] = dispPixels[i * 4] / 255;
+    try {
+      const dispPixels = disp.getImageData(0, 0, w, h).data;
+      for (let i = 0; i < w * h; i++) {
+        heightField[i] = dispPixels[i * 4] / 255;
+      }
+    } catch {
+      heightField.fill(0.5);
     }
 
     const map = trackTex(new THREE.CanvasTexture(albC));
@@ -592,9 +597,13 @@ export function createKathmanduArchitectureLibrary(): KathmanduArchitectureLibra
       swAo.fillRect(x, y, 2, tile);
     }
   }
-  const swAoData = swAo.getImageData(0, 0, swSize, swSize).data;
-  for (let i = 0; i < swSize * swSize; i++) {
-    swHeights[i] = swAoData[i * 4] / 255;
+  try {
+    const swAoData = swAo.getImageData(0, 0, swSize, swSize).data;
+    for (let i = 0; i < swSize * swSize; i++) {
+      swHeights[i] = swAoData[i * 4] / 255;
+    }
+  } catch {
+    swHeights.fill(0.5);
   }
 
   const swMap = trackTex(new THREE.CanvasTexture(swAlbC));

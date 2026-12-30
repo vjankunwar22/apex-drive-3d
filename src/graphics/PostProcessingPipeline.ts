@@ -94,13 +94,16 @@ const ColorGradingShader = {
  */
 export class PostProcessingPipeline {
   readonly composer: EffectComposer;
-  private readonly gtaoPass: GTAOPass;
+  private readonly gtaoPass: GTAOPass | null = null;
   private readonly bloomPass: UnrealBloomPass;
   private readonly bokehPass: BokehPass;
   private readonly colorGradingPass: ShaderPass;
   private readonly smaaPass: SMAAPass;
   private readonly outputPass: OutputPass;
 
+  private readonly scene: THREE.Scene;
+  private readonly camera: THREE.PerspectiveCamera;
+  private fallbackDirectRender = false;
   private smoothedFocus = 10.5;
   private chromaticPulse = 0;
 
@@ -109,12 +112,20 @@ export class PostProcessingPipeline {
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
   ) {
+    this.scene = scene;
+    this.camera = camera;
     const width = Math.max(1, renderer.domElement.clientWidth || window.innerWidth);
     const height = Math.max(1, renderer.domElement.clientHeight || window.innerHeight);
 
+    const isWebGL2 = renderer.capabilities.isWebGL2;
+    const supportsHalfFloat =
+      isWebGL2 &&
+      (renderer.extensions.has('EXT_color_buffer_half_float') ||
+        renderer.extensions.has('EXT_color_buffer_float'));
+
     const renderTarget = new THREE.WebGLRenderTarget(width, height, {
-      type: THREE.HalfFloatType,
-      samples: 4,
+      type: supportsHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      samples: isWebGL2 ? 4 : 0,
     });
 
     this.composer = new EffectComposer(renderer, renderTarget);
@@ -124,16 +135,23 @@ export class PostProcessingPipeline {
     // 1. Main Scene Render
     this.composer.addPass(new RenderPass(scene, camera));
 
-    // 2. Pillar 3 — Real-time Ground-Truth Ambient Occlusion (GTAOPass, tuned 8 samples for smooth 60 FPS)
-    this.gtaoPass = new GTAOPass(scene, camera, width, height);
-    this.gtaoPass.output = GTAOPass.OUTPUT.Default;
-    this.gtaoPass.updateGtaoMaterial({
-      radius: 0.52,
-      scale: 1.0,
-      samples: 8,
-      thickness: 0.85,
-    });
-    this.composer.addPass(this.gtaoPass);
+    // 2. Pillar 3 — Real-time Ground-Truth Ambient Occlusion (safe fallback if WebGL2 depth texture unavailable)
+    if (isWebGL2) {
+      try {
+        const gtao = new GTAOPass(scene, camera, width, height);
+        gtao.output = GTAOPass.OUTPUT.Default;
+        gtao.updateGtaoMaterial({
+          radius: 0.52,
+          scale: 1.0,
+          samples: 8,
+          thickness: 0.85,
+        });
+        this.gtaoPass = gtao;
+        this.composer.addPass(gtao);
+      } catch {
+        this.gtaoPass = null;
+      }
+    }
 
     // 3. Selective HDR Bloom (threshold 2.2 + subtle 0.14 strength = tasteful glow, zero whiteout)
     this.bloomPass = new UnrealBloomPass(
@@ -167,15 +185,17 @@ export class PostProcessingPipeline {
 
   applySettings(settings: GraphicsSettings): void {
     // Pillar 3: GTAO
-    this.gtaoPass.enabled = settings.aoEnabled;
-    if (settings.aoEnabled) {
-      this.gtaoPass.blendIntensity = settings.aoIntensity;
-      this.gtaoPass.updateGtaoMaterial({
-        radius: settings.aoRadius,
-        scale: 1.0,
-        samples: 8,
-        thickness: 0.85,
-      });
+    if (this.gtaoPass) {
+      this.gtaoPass.enabled = settings.aoEnabled;
+      if (settings.aoEnabled) {
+        this.gtaoPass.blendIntensity = settings.aoIntensity;
+        this.gtaoPass.updateGtaoMaterial({
+          radius: settings.aoRadius,
+          scale: 1.0,
+          samples: 8,
+          thickness: 0.85,
+        });
+      }
     }
 
     // Selective HDR Bloom
@@ -270,11 +290,21 @@ export class PostProcessingPipeline {
   }
 
   render(): void {
-    this.composer.render();
+    if (this.fallbackDirectRender) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    try {
+      this.composer.render();
+    } catch {
+      this.fallbackDirectRender = true;
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   dispose(): void {
-    this.gtaoPass.dispose();
+    this.gtaoPass?.dispose();
     this.bloomPass.dispose();
     this.bokehPass.dispose();
     this.smaaPass.dispose();

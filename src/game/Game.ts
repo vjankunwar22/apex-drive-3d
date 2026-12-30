@@ -33,7 +33,6 @@ export class Game {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(52, 1, 0.2, 2200);
-  private readonly timer = new THREE.Timer();
 
   private readonly track = new TrackSpline();
   private readonly physics: VehiclePhysics;
@@ -79,7 +78,6 @@ export class Game {
     this.renderer = createRenderer(canvas);
     this.renderer.toneMapping = THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = 0.84;
-    this.timer.connect(document);
 
     const initialBiome = BIOME_PRESETS[this.currentBiomeId];
     this.settings = createDefaultGraphicsSettings(initialBiome);
@@ -91,6 +89,7 @@ export class Game {
     this.hdriSky = new HdriSkySystem(this.renderer, this.scene);
     this.volumetricFog = new VolumetricFogSystem(this.scene);
     this.planarRoad = new PlanarReflectionRoad(
+      this.renderer,
       this.textures.asphaltMap,
       this.textures.asphaltNormalMap,
       this.textures.asphaltRoughnessMap,
@@ -170,9 +169,13 @@ export class Game {
   }
 
   start(): void {
-    this.renderer.setAnimationLoop(() => {
-      this.timer.update();
-      const dt = Math.min(this.timer.getDelta(), 0.05);
+    let lastTime = performance.now();
+    this.renderer.setAnimationLoop((now: number) => {
+      // Use direct rAF timestamp with safe fallback (resilient against Brave timer coarsening)
+      const current = typeof now === 'number' && now > 0 ? now : performance.now();
+      const rawDt = (current - lastTime) / 1000;
+      lastTime = current;
+      const dt = rawDt > 0 && rawDt < 0.25 ? Math.min(rawDt, 0.05) : 1 / 60;
       this.update(dt);
       this.render();
     });
@@ -605,7 +608,6 @@ export class Game {
 
   dispose(): void {
     this.renderer.setAnimationLoop(null);
-    this.timer.dispose();
     this.input.dispose();
     this.cameraRig.dispose();
     this.audio.dispose();
