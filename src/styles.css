@@ -966,7 +966,7 @@ body.drawer-open #hud-top-right {
   margin-top: 18px;
 }
 
-/* Mobile-ONLY Touch Controls — NEVER clutter desktop browsers! */
+/* Mobile / Compact Touch Controls — rock-solid touch-action: none so holding GAS/DRIFT never cancels */
 #touch-controls {
   display: none;
   position: fixed;
@@ -975,6 +975,7 @@ body.drawer-open #hud-top-right {
   justify-content: space-between;
   align-items: flex-end;
   pointer-events: none;
+  touch-action: none;
   z-index: 25;
 }
 
@@ -983,26 +984,31 @@ body.drawer-open #hud-top-right {
   display: flex;
   gap: 7px;
   pointer-events: auto;
+  touch-action: none;
 }
 
 .touch-btn {
-  width: 50px;
-  height: 50px;
+  width: 54px;
+  height: 54px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(12, 16, 26, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(12, 16, 26, 0.84);
   color: #ffffff;
   font-weight: 800;
   font-size: 11px;
   backdrop-filter: blur(8px);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
 }
 
 .touch-btn.active {
-  background: rgba(60, 230, 255, 0.35);
+  background: rgba(60, 230, 255, 0.42);
   border-color: var(--accent-cyan);
+  transform: scale(0.96);
 }
 
-@media (hover: none) and (pointer: coarse) {
+@media (pointer: coarse), (max-width: 720px) {
   #touch-controls {
     display: flex;
   }
@@ -1010,12 +1016,12 @@ body.drawer-open #hud-top-right {
     display: none;
   }
   #hud-bottom-left {
-    bottom: 76px;
+    bottom: 80px;
   }
   #tachometer-cluster {
     transform: scale(0.72);
     transform-origin: bottom right;
-    bottom: 74px;
+    bottom: 78px;
     right: 10px;
   }
 }
